@@ -2,8 +2,10 @@ package compiler
 
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
+import org.gradle.api.Plugin
+import org.gradle.api.Project
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
 
 class ScalaCliTask extends DefaultTask {
@@ -23,9 +25,12 @@ class ScalaCliTask extends DefaultTask {
     @Input
     Integer maxHeap = 32
 
+    @Internal
+    File outputDir = project.layout.buildDirectory.get().asFile
+
     @TaskAction
     void runCommand() {
-        project.buildDir.mkdirs()
+        outputDir.mkdirs()
 
         logger.lifecycle "Loaded project ${project} (scala ${project.ext.scala_ver})"
         def conf = project.getConfigurations()
@@ -47,23 +52,20 @@ class ScalaCliTask extends DefaultTask {
         def command = "scala-cli --power package ${sources} --scala ${project.ext.scala_ver} --native ${dStr} -o ${project.name}"
         logger.lifecycle "Executing scala-cli command -> ${command}"
 
-        def process = command.execute(null, project.buildDir)
+        def process = command.execute(null, outputDir)
         process.consumeProcessOutput(System.out, System.err)
         process.waitFor()
 
         if (process.exitValue() != 0) {
-            logger.error "Unable to execute scala-cli: '${process.exitValue}'"
-            throw new GradleException()
+            logger.error "Unable to execute scala-cli: '${process.exitValue()}'"
+            throw new GradleException("scala-cli failed with exit code ${process.exitValue()}")
         }
     }
 }
 
-import org.gradle.api.Plugin
-import org.gradle.api.Project
-
 class ScalaCliPlugin implements Plugin<Project> {
     @Override
     void apply(Project project) {
-        project.task('scalaCli', type: ScalaCliTask)
+        project.tasks.register('scalaCli', ScalaCliTask)
     }
 }
