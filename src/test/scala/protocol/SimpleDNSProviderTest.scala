@@ -18,9 +18,9 @@ import scala.concurrent.duration._
 class SimpleDNSProviderSpec extends AnyFlatSpec with Matchers {
   "SimpleDnsClient.Request.Question.frame" should "encode dns header and question metadata" in {
     val frame = SimpleDnsClient.Request.Question(app.network.Host("www"), app.network.Domain("example.com")).frame()
-    frame.length should be > 18
-    ((frame(2) & 0xff) << 8 | (frame(3) & 0xff)) shouldBe 0x0100
-    ((frame(4) & 0xff) << 8 | (frame(5) & 0xff)) shouldBe 0x0001
+    val _ = frame.length should be > 18
+    val _ = ((frame(2) & 0xff) << 8 | (frame(3) & 0xff)) shouldBe 0x0100
+    val _ = ((frame(4) & 0xff) << 8 | (frame(5) & 0xff)) shouldBe 0x0001
     frame.takeRight(4).map(_ & 0xff).toList shouldBe List(0, 1, 0, 1)
   }
 
@@ -60,11 +60,11 @@ class SimpleDNSProviderSpec extends AnyFlatSpec with Matchers {
     val parallel = 16
     val perWorker = 512
 
-    Await.result(
+    val _ = Await.result(
       Future.sequence((0 until parallel).map { _ =>
         Future {
           (0 until perWorker).foreach { _ =>
-            ids.add(SimpleDnsClient.clientId())
+            val _ = ids.add(SimpleDnsClient.clientId())
           }
         }
       }),

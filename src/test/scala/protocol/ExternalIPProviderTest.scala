@@ -14,7 +14,6 @@ class ExternalIPProviderSpec extends AnyFlatSpec with Matchers {
   }
 
   "ExternalIPProvider.failover" should "return primary provider result when present" in {
-    implicit val ec: scala.concurrent.ExecutionContext = scala.concurrent.ExecutionContext.global
     val primary = StubExternalIPProvider(Some(InetAddress.getByName("203.0.113.1")))
     val secondary = StubExternalIPProvider(Some(InetAddress.getByName("203.0.113.2")))
 
@@ -23,7 +22,6 @@ class ExternalIPProviderSpec extends AnyFlatSpec with Matchers {
   }
 
   it should "fallback to secondary provider when primary has no result" in {
-    implicit val ec: scala.concurrent.ExecutionContext = scala.concurrent.ExecutionContext.global
     val primary = StubExternalIPProvider(None)
     val secondary = StubExternalIPProvider(Some(InetAddress.getByName("203.0.113.2")))
 
@@ -40,7 +38,7 @@ class ExternalIPProviderSpec extends AnyFlatSpec with Matchers {
       }
     }
 
-    scala.concurrent.Await.result(ExternalIPProvider.failover(primary), 2.seconds) shouldBe
+    val _ = scala.concurrent.Await.result(ExternalIPProvider.failover(primary), 2.seconds) shouldBe
       Some(InetAddress.getByName("203.0.113.1"))
     executingThread.startsWith("scant-blocking-io-") shouldBe true
   }

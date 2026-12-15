@@ -99,7 +99,7 @@ object SimpleDnsClient extends app.ScantLogging {
 
           var recLen = din.readByte()
           while (recLen > 0) {
-            din.skipBytes(recLen)
+            val _ = din.skipBytes(recLen)
             recLen = din.readByte()
           }
 
