@@ -1,6 +1,9 @@
-.gradle
+# Gradle & build outputs
+/.gradle/
 /build/
+/buildSrc/.gradle/
 /buildSrc/build/
+/lib/
 
 # Ignore Gradle GUI config
 gradle-app.setting
@@ -11,8 +14,16 @@ gradle-app.setting
 # Cache of project
 .gradletasknamecache
 
-# # Work around https://youtrack.jetbrains.com/issue/IDEA-116898
-# gradle/wrapper/gradle-wrapper.properties
+# IDE & editor files
+/.cursor/
+/.idea/
+/.vscode/
+*.iml
+*.swp
+*~
 
-ddns.properties
+# Tags, local runtime config & local agent instructions
 .tags
+ddns.properties
+AGENTS.md
+GEMINI.md
