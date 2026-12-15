@@ -2,8 +2,14 @@ services:
   ddns:
     image: ddns:latest
     container_name: ddns
+    init: true
     network_mode: host
     restart: always
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     mem_limit: 64m
     volumes:
       - ./ddns.properties:/opt/ddns/ddns.properties:ro

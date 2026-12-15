@@ -1,4 +1,4 @@
-# To build image run `docker build -f Dockerfile.jvm --tag ddns-jvm:<version> .`
+# To build image run `docker build -f Dockerfile.jvm --tag ddns-jvm:latest .`
 
 ARG OPENJDK_VERSION=25
 ARG OPENJDK_WORKDIR=/openjdk/src/project
@@ -10,19 +10,28 @@ ARG GRADLE_VERSION=9.3.1
 ARG OPENJDK_WORKDIR=/openjdk/src/project
 
 # Install tools required for project
-RUN apk update \
- && apk add wget unzip \
- && wget https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip -P /tmp \
- && unzip -d /opt /tmp/gradle-${GRADLE_VERSION}-bin.zip
+# Run `docker build --no-cache .` to update dependencies
+RUN apk add --no-cache wget unzip \
+ && wget -q https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip -P /tmp \
+ && unzip -q -d /opt /tmp/gradle-${GRADLE_VERSION}-bin.zip \
+ && rm -f /tmp/gradle-${GRADLE_VERSION}-bin.zip
 
 ENV GRADLE_HOME=/opt/gradle-${GRADLE_VERSION}
 ENV PATH=${GRADLE_HOME}/bin:${PATH}
 
 WORKDIR ${OPENJDK_WORKDIR}
 
-# Copy the entire project and build it
+# Warm Gradle plugins, buildSrc, and runtime/compiler caches in a separate layer
+COPY settings.gradle build.gradle gradle.properties ${OPENJDK_WORKDIR}/
+COPY buildSrc ${OPENJDK_WORKDIR}/buildSrc
+RUN ${GRADLE_HOME}/bin/gradle -q --no-daemon --no-build-cache --no-watch-fs -PskipGitVersion=true warmDependencyCache \
+ && rm -rf ${OPENJDK_WORKDIR}/build ${OPENJDK_WORKDIR}/.gradle
+
+ARG REQUIRE_CLEAN_VERSION=false
+
+# Copy the entire project and build it offline from cached dependencies
 COPY . ${OPENJDK_WORKDIR}
-RUN ${GRADLE_HOME}/bin/gradle -q --no-daemon shadowJar
+RUN ${GRADLE_HOME}/bin/gradle -q --no-daemon --offline --no-build-cache --no-watch-fs -PsingleShotCompile=true -PrequireCleanVersion=${REQUIRE_CLEAN_VERSION} shadowJar
 
 # Runtime image
 FROM eclipse-temurin:${OPENJDK_VERSION}-jre-alpine AS ddns-base
@@ -34,8 +43,20 @@ ENV PATH=${DDNS_HOME}/bin:${PATH}
 
 WORKDIR ${DDNS_HOME}
 
-COPY --from=build ${OPENJDK_WORKDIR}/ddns* ${OPENJDK_WORKDIR}/build/libs/* ${DDNS_HOME}/
+COPY --from=build ${OPENJDK_WORKDIR}/build/libs/ddns-*.jar ${DDNS_HOME}/ddns.jar
+
+RUN java --sun-misc-unsafe-memory-access=allow \
+         -XX:+UseCompactObjectHeaders \
+         -XX:+UseSerialGC \
+         -Djava.net.preferIPv4Stack=true \
+         -XX:ArchiveClassesAtExit=app-cds.jsa \
+         -jar ddns.jar --version \
+ && test -f app-cds.jsa
 
 FROM ddns-base AS ddns
-ENTRYPOINT [ "java" ]
-CMD [ "-jar" , "ddns.jar" , "-d" ]
+LABEL org.opencontainers.image.title="scant-ddns" \
+      org.opencontainers.image.description="A hardly sufficient Dynamic DNS updater (JVM)"
+ENV JDK_JAVA_OPTIONS="--sun-misc-unsafe-memory-access=allow -XX:+UseCompactObjectHeaders -XX:+UseSerialGC -XX:SharedArchiveFile=app-cds.jsa -Xshare:auto -Xms4m -Xmx32m -XX:MaxNewSize=16m -Xss256k -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true"
+STOPSIGNAL SIGTERM
+ENTRYPOINT [ "java", "-jar", "ddns.jar" ]
+CMD [ "-d" ]

@@ -1,11 +1,11 @@
-# To build image run `docker build --tag ddns:<version> .`
+# To build image run `docker build -f Dockerfile.native --tag ddns:latest .`
 
 # Multi-stage image ... creates intermediate layer(s) for doing the graalvm native
 # build (this is discarded by docker post-build)
 FROM ubuntu:24.04 AS build
 
-ARG GRAAL_VERSION=25.3.4.1
-ARG JAVA_VERSION=25i3-25.0.4.1
+ARG GRAAL_VERSION=25.6.5.1
+ARG JAVA_VERSION=25i6-25.0.5.1
 ARG GRAALVM_WORKDIR=/graalvm/src/project
 
 ARG GRADLE_VERSION=9.3.1
@@ -14,64 +14,79 @@ ARG GRADLE_VERSION=9.3.1
 # Run `docker build --no-cache .` to update dependencies
 RUN apt-get update -y \
  && apt-get upgrade -y \
- && apt-get install -y wget unzip build-essential zlib1g-dev \
+ && apt-get install -y wget unzip build-essential zlib1g-dev ca-certificates \
  && apt-get autoremove --purge -y \
  && wget https://github.com/graalvm/graalvm-ce-builds/releases/download/graal-${GRAAL_VERSION}/graalvm-community-jdk-${JAVA_VERSION}_linux-x64_bin.tar.gz -P /tmp \
  && mkdir -p /opt/graalvm-community-jdk-${JAVA_VERSION} \
  && tar zxvf /tmp/graalvm-community-jdk-${JAVA_VERSION}_linux-x64_bin.tar.gz -C /opt/graalvm-community-jdk-${JAVA_VERSION} --strip-components 1 \
  && wget https://services.gradle.org/distributions/gradle-${GRADLE_VERSION}-bin.zip -P /tmp \
  && unzip -d /opt /tmp/gradle-${GRADLE_VERSION}-bin.zip \
- && DEBIAN_FRONTEND=noninteractive TZ=America/NEW_YORK apt-get -y install tzdata
+ && DEBIAN_FRONTEND=noninteractive TZ=America/New_York apt-get -y install tzdata \
+ && rm -rf /tmp/*.tar.gz /tmp/*.zip /var/lib/apt/lists/*
 
-ARG MUSL_VERSION=11.2.1
-ARG ZLIB_VERSION=1.3.2
+ARG MUSL_VERSION=1.2.6
+ARG ZLIB_VERSION=1.2.13
 
-RUN wget http://more.musl.cc/${MUSL_VERSION}/x86_64-linux-musl/x86_64-linux-musl-native.tgz -P /tmp \
- && mkdir /opt/musl-${MUSL_VERSION} \
- && tar -zxvf /tmp/x86_64-linux-musl-native.tgz -C /opt/musl-${MUSL_VERSION}/ \
- && wget https://zlib.net/zlib-${ZLIB_VERSION}.tar.gz -P /tmp \
- && tar -zxvf /tmp/zlib-${ZLIB_VERSION}.tar.gz -C /tmp
+RUN wget https://musl.libc.org/releases/musl-${MUSL_VERSION}.tar.gz -P /tmp \
+ && tar -zxvf /tmp/musl-${MUSL_VERSION}.tar.gz -C /tmp \
+ && wget https://zlib.net/fossils/zlib-${ZLIB_VERSION}.tar.gz -P /tmp \
+ && tar -zxvf /tmp/zlib-${ZLIB_VERSION}.tar.gz -C /tmp \
+ && rm -f /tmp/musl-${MUSL_VERSION}.tar.gz /tmp/zlib-${ZLIB_VERSION}.tar.gz
 
 # Build MUSL to static link into application
-ENV TOOLCHAIN_DIR=/opt/musl-${MUSL_VERSION}/x86_64-linux-musl-native
+ARG MUSL_HOME=/opt/musl-toolchain
 
-ENV PATH=$PATH:${TOOLCHAIN_DIR}/bin
-ENV CC=$TOOLCHAIN_DIR/bin/gcc
+WORKDIR /tmp/musl-${MUSL_VERSION}
+RUN mkdir ${MUSL_HOME} \
+ && ./configure --prefix=$MUSL_HOME --static \
+ && make \
+ && make install \
+ && ln -s $MUSL_HOME/bin/musl-gcc $MUSL_HOME/bin/x86_64-linux-musl-gcc \
+ && rm -rf /tmp/musl-${MUSL_VERSION}/
+
+ENV PATH=$PATH:${MUSL_HOME}/bin
 
 WORKDIR /tmp/zlib-${ZLIB_VERSION}
-RUN ./configure --prefix=${TOOLCHAIN_DIR} --static \
+RUN CC=musl-gcc ./configure --prefix=$MUSL_HOME --static \
  && make \
  && make install \
  && rm -rf /tmp/zlib-${ZLIB_VERSION}/
 
 ENV GRADLE_HOME=/opt/gradle-${GRADLE_VERSION}
 ENV JAVA_HOME=/opt/graalvm-community-jdk-${JAVA_VERSION}
-ENV PATH=${JAVA_HOME}/bin:${GRADLE_HOME}/bin:${SCALA_HOME}/bin:${PATH}
+ENV PATH=${JAVA_HOME}/bin:${GRADLE_HOME}/bin:${PATH}
 
 WORKDIR ${GRAALVM_WORKDIR}
 
-# Copy the entire project and build it
-# This layer is rebuilt when a file changes in the project directory
+# Warm Gradle plugins, buildSrc, and runtime/compiler caches in a separate layer
+COPY settings.gradle build.gradle gradle.properties ${GRAALVM_WORKDIR}/
+COPY buildSrc ${GRAALVM_WORKDIR}/buildSrc
+RUN ${GRADLE_HOME}/bin/gradle -q --no-daemon --no-build-cache --no-watch-fs -PskipGitVersion=true warmDependencyCache \
+ && rm -rf ${GRAALVM_WORKDIR}/build ${GRAALVM_WORKDIR}/.gradle
+
+ARG REQUIRE_CLEAN_VERSION=false
+
+# Copy the entire project and build it offline from cached dependencies
 COPY . ${GRAALVM_WORKDIR}
-RUN ${GRADLE_HOME}/bin/gradle -q --no-daemon nativeImage
+RUN ${GRADLE_HOME}/bin/gradle -q --no-daemon --offline --no-build-cache --no-watch-fs -PsingleShotCompile=true -PrequireCleanVersion=${REQUIRE_CLEAN_VERSION} nativeImage
 
-# Create a staging image (this will be part of the distribution)
-#FROM alpine AS app-stage
-FROM scratch AS app-stage
+# Create the minimal runtime image
+FROM scratch AS app
 
-ARG GRAALVM_WORKDIR
+LABEL org.opencontainers.image.title="scant-ddns" \
+      org.opencontainers.image.description="A hardly sufficient Dynamic DNS updater (native)"
 
-ENV GRAALVM_WORKDIR=${GRAALVM_WORKDIR}
 ENV APP_HOME=/opt/ddns
-ENV PATH=${APP_HOME}/bin:${PATH}
+ENV PATH=${APP_HOME}:${PATH}
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 
 WORKDIR ${APP_HOME}
 
-COPY --from=build /graalvm/src/project/build/ddns /graalvm/src/project/ddns.properties ${APP_HOME}/
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /usr/share/zoneinfo /usr/share/zoneinfo
+COPY --from=build /graalvm/src/project/build/ddns ${APP_HOME}/
 
-#CMD [ "/bin/sh" ]
+STOPSIGNAL SIGTERM
 
-# And we finally create the application layer
-FROM app-stage AS app
 ENTRYPOINT [ "./ddns" ]
 CMD [ "-d" ]
