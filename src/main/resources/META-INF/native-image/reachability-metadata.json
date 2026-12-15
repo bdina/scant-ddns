@@ -111,6 +111,9 @@
       "type": "java.security.KeyStoreSpi"
     },
     {
+      "type": "java.security.SecureRandomParameters"
+    },
+    {
       "type": "java.util.concurrent.ForkJoinTask",
       "fields": [
         {
@@ -130,6 +133,14 @@
       ]
     },
     {
+      "type": "java.util.concurrent.atomic.AtomicReference",
+      "fields": [
+        {
+          "name": "value"
+        }
+      ]
+    },
+    {
       "type": "java.util.concurrent.atomic.Striped64",
       "fields": [
         {
@@ -137,6 +148,22 @@
         },
         {
           "name": "cellsBusy"
+        }
+      ]
+    },
+    {
+      "type": "javax.security.auth.x500.X500Principal",
+      "fields": [
+        {
+          "name": "thisX500Name"
+        }
+      ],
+      "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": [
+            "sun.security.x509.X500Name"
+          ]
         }
       ]
     },
@@ -182,6 +209,10 @@
     {
       "type": "sun.security.provider.NativePRNG",
       "methods": [
+        {
+          "name": "<init>",
+          "parameterTypes": []
+        },
         {
           "name": "<init>",
           "parameterTypes": [
@@ -475,6 +506,9 @@
       "glob": "library.properties"
     },
     {
+      "glob": "version.properties"
+    },
+    {
       "module": "java.logging",
       "glob": "sun/util/logging/resources/logging_en.properties"
     },
@@ -487,8 +521,16 @@
       "glob": "jdk/xml/internal/jdkcatalog/JDKCatalog.xml"
     }
   ],
-  
-  "bundles": [],
+  "bundles": [
+    {
+      "name": "sun.text.resources.cldr.FormatData",
+      "locales": [
+        "en",
+        "en-US",
+        "und"
+      ]
+    }
+  ],
   "jni": [
     {
       "type": "java.lang.Boolean",
