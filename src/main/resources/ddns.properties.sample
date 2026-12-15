@@ -2,3 +2,17 @@ dns.server.ip=8.8.8.8
 ddns.service.password=
 ddns.host=
 ddns.domain=
+
+# External IP provider: upnp (default), edgerouter, or opendns
+ip.provider=upnp
+ip.provider.failover=true
+
+# Ubiquiti EdgeRouter (EdgeOS) settings when ip.provider=edgerouter
+# router.ip=192.168.1.1
+# router.port=443
+# router.username=ddns
+# router.password=
+# router.wan.interface=eth0
+# router.tls.sha256=
+# router.tls.insecure=false
+# router.wan.allow.private=false
