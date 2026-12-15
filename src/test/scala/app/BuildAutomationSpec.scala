@@ -106,10 +106,12 @@ class BuildAutomationSpec extends AnyFlatSpec with Matchers {
     val _ = buildGradle should include("'App-Version': resolvedProjectVersion")
     val _ = buildGradle should include("'Implementation-Version': resolvedProjectVersion")
     val _ = buildGradle should include("requireCleanVersion")
-    val _ = buildGradle should include("minHeap = 4")
-    val _ = buildGradle should include("maxHeap = 32")
-    val _ = buildGradle should include("maxNew = 16")
+    val _ = buildGradle should include("jsoniter-scala-core_")
+    val _ = buildGradle should include("minHeap = 2")
+    val _ = buildGradle should include("maxHeap = 16")
+    val _ = buildGradle should include("maxNew = 8")
     val _ = buildGradle should include("-Djava.net.preferIPv4Stack=true")
+    val _ = buildGradle should include("-Djdk.httpclient.allowRestrictedHeaders=origin")
     val _ = buildGradle should include("-Ybackend-parallelism:")
     val _ = buildGradle should include("maxParallelForks")
     val _ = buildGradle should include("testReportsEnabled")
@@ -154,6 +156,7 @@ class BuildAutomationSpec extends AnyFlatSpec with Matchers {
     val _ = jvmDockerfile should include("ddns-jvm:latest")
     val _ = jvmDockerfile should include("ArchiveClassesAtExit=app-cds.jsa")
     val _ = jvmDockerfile should include("JDK_JAVA_OPTIONS")
+    val _ = jvmDockerfile should include("-Djdk.httpclient.allowRestrictedHeaders=origin")
     val _ = jvmDockerfile should include("ENTRYPOINT [ \"java\", \"-jar\", \"ddns.jar\" ]")
 
     val nativeDockerfile = Files.readString(projectRoot.resolve("Dockerfile.native"), StandardCharsets.UTF_8)
@@ -176,9 +179,11 @@ class BuildAutomationSpec extends AnyFlatSpec with Matchers {
     val metaDir = projectRoot.resolve("src/main/resources/META-INF/native-image")
     val props = Files.readString(metaDir.resolve("app/scant/native-image.properties"), StandardCharsets.UTF_8)
     val _ = props should include("--sun-misc-unsafe-memory-access=allow")
+    val _ = props should include("-Djdk.httpclient.allowRestrictedHeaders=origin")
 
     val metadata = Files.readString(metaDir.resolve("reachability-metadata.json"), StandardCharsets.UTF_8)
     val _ = metadata should include("\"version.properties\"")
+    val _ = metadata should include("SSLContextImpl$TLSContext")
 
     val legacyFiles = List(
       "jni-config.json"

@@ -7,8 +7,10 @@ object Http {
   implicit lazy val httpClient: HttpClient =
     HttpClient
       .newBuilder()
+      .version(HttpClient.Version.HTTP_1_1)
       .followRedirects(HttpClient.Redirect.NORMAL)
       .connectTimeout(Duration.ofSeconds(3))
+      .executor(concurrent.BlockingExecutionContext.executor)
       .build()
 }
 

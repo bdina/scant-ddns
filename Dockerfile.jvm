@@ -56,7 +56,7 @@ RUN java --sun-misc-unsafe-memory-access=allow \
 FROM ddns-base AS ddns
 LABEL org.opencontainers.image.title="scant-ddns" \
       org.opencontainers.image.description="A hardly sufficient Dynamic DNS updater (JVM)"
-ENV JDK_JAVA_OPTIONS="--sun-misc-unsafe-memory-access=allow -XX:+UseCompactObjectHeaders -XX:+UseSerialGC -XX:SharedArchiveFile=app-cds.jsa -Xshare:auto -Xms4m -Xmx32m -XX:MaxNewSize=16m -Xss256k -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true"
+ENV JDK_JAVA_OPTIONS="--sun-misc-unsafe-memory-access=allow -XX:+UseCompactObjectHeaders -XX:+UseSerialGC -XX:SharedArchiveFile=app-cds.jsa -Xshare:auto -Xms4m -Xmx24m -XX:MaxNewSize=12m -Xss256k -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Djdk.httpclient.allowRestrictedHeaders=origin"
 STOPSIGNAL SIGTERM
 ENTRYPOINT [ "java", "-jar", "ddns.jar" ]
 CMD [ "-d" ]

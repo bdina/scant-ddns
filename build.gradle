@@ -44,6 +44,7 @@ dependencies {
     implementation "org.scala-lang:scala${scala_maj}-library_${scala_maj}:${scala_ver}"
     replCompiler "org.scala-lang:scala${scala_maj}-compiler_${scala_maj}:${scala_ver}"
     implementation "org.scala-lang.modules:scala-xml_${scala_maj}:2.5.0"
+    implementation "com.github.plokhotnyuk.jsoniter-scala:jsoniter-scala-core_${scala_maj}:2.45.0"
 
     testImplementation "org.scalatest:scalatest_${scala_maj}:${scala_test}"
     testImplementation "org.scalactic:scalactic_${scala_maj}:${scala_test}"
@@ -63,7 +64,7 @@ def testConfigFile = file('ddns.properties').exists()
 test {
   useJUnit()
   maxParallelForks = Math.max(1, Runtime.runtime.availableProcessors().intdiv(2))
-  jvmArgs '--sun-misc-unsafe-memory-access=allow', '-XX:+UseCompactObjectHeaders', '-Djava.net.preferIPv4Stack=true'
+  jvmArgs '--sun-misc-unsafe-memory-access=allow', '-XX:+UseCompactObjectHeaders', '-Djava.net.preferIPv4Stack=true', '-Djdk.httpclient.allowRestrictedHeaders=origin'
   systemProperty 'ddns.properties', testConfigFile
   reports {
     html.required = testReportsEnabled
@@ -188,9 +189,11 @@ application {
       '-XX:+UseCompactObjectHeaders',
       '-XX:+UseSerialGC',
       '-Xms4m',
-      '-Xmx32m',
-      '-XX:MaxNewSize=16m',
-      '-Djava.net.preferIPv4Stack=true'
+      '-Xmx24m',
+      '-XX:MaxNewSize=12m',
+      '-Xss256k',
+      '-Djava.net.preferIPv4Stack=true',
+      '-Djdk.httpclient.allowRestrictedHeaders=origin'
     ]
 }
 
@@ -277,9 +280,9 @@ nativeImage {
     inputJar.set(tasks.named('shadowJar').flatMap { it.archiveFile })
     outputBinary.set(layout.buildDirectory.file(project.name))
 
-    minHeap = 4
-    maxHeap = 32
-    maxNew = 16
+    minHeap = 2
+    maxHeap = 16
+    maxNew = 8
 
     parameters = [
       NativeImageTask.Option.STATIC
